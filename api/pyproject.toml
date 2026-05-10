@@ -5,7 +5,7 @@ description = "Do home automation stuff"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.136.1",
+    "fastapi[standard]>=0.136.1",
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.1",
     "python-kasa>=0.10.2",
