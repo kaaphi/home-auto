@@ -1,122 +1,87 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import '@mantine/core/styles.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+import { AppShell, MantineProvider, Space, Stack, Switch, Title } from '@mantine/core';
+import { useCallback, useEffect, useState } from 'react';
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+type DeviceState = { is_on: boolean }
+type DeviceType = { name: string, alias: string, state: DeviceState }
 
-      <div className="ticks"></div>
+function useDataFetch(url: string) {
+  const [devices, setDevices] = useState<DeviceType[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+  // Define the fetch logic using useCallback to maintain reference stability
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const result = await response.json();
+      setDevices(result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [url]);
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  const handleDeviceToggle = async (index: number, newState: boolean) => {
+    console.log(`Changing ${index} to state ${newState}`)
+    let device = devices[index] 
+    let newDeviceState: DeviceState = {
+        "is_on": newState
+      }
+    const response = await fetch(`/api/devices/${device.name}/state`, {
+      method: 'PUT', // Specify the PUT method
+      headers: {
+        'Content-Type': 'application/json', // Set the content type
+      },
+      body: JSON.stringify(newDeviceState) // Send the data as a JSON string
+    });
+    if (response.ok) {
+      const updatedDevices = devices.map((device, i) => {
+        if (i == index) {
+          device.state = newDeviceState
+        }
+        return device
+      })
+      
+      setDevices(updatedDevices)
+    }
+  }
+
+  // Fetch on page load
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  // Return data, loading state, error, and the manual fetch function
+  return { devices, loading, error, fetchData, handleDeviceToggle };
 }
 
-export default App
+function Device({device, index, onChange}: { device: DeviceType, index: number, onChange: (index: number, currentState: boolean)=>void }) {
+  return <Switch size="xl" checked={device.state.is_on} label={device.alias} onChange={(event) => onChange(index, event.currentTarget.checked)}/>
+}
+
+export default function App() {
+  const { devices, loading, error, fetchData, handleDeviceToggle } = useDataFetch('/api/devices');
+
+
+
+  return <MantineProvider>
+    <AppShell padding="md" header={{height:48}}>
+      <AppShell.Header>
+        <Title>Kaasa House Devices</Title>
+      </AppShell.Header>
+      <AppShell.Main>
+        <Stack>
+          {devices.map((device, i) => <Device key={device.name} device={device} index={i} onChange={handleDeviceToggle}/>)}
+        </Stack>
+      </AppShell.Main>
+    </AppShell>
+  </MantineProvider>;
+}

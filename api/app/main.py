@@ -47,5 +47,6 @@ async def set_device_state(devices: DevicesDep, name: str, state: DeviceState) -
         raise HTTPException(404, "Device not found")
 
     await device.device.set_state(state.is_on)
+    await device.device.update()
     return Response(status_code=status.HTTP_200_OK)
 
