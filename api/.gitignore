@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+#jetbrains
+.idea
+
+# local config and artifacts
+local_config.toml
+kasa_device_cache.json
