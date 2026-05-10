@@ -23,10 +23,12 @@ class EnvironmentSettings(BaseSettings):
         return Credentials(self.kasa_username, self.kasa_password)
 
 class Config(BaseModel):
+    house_name: str
     devices: list[ConfiguredDevice]
     environment: EnvironmentSettings
 
 class ConfiguredDevice(BaseModel):
     name: str
     ip_address: str
+    group: str|None = None
     enabled: bool = True

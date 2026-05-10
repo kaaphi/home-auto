@@ -1,8 +1,16 @@
-from typing import Type
-
-from pydantic import BaseModel, SerializeAsAny
+from pydantic import BaseModel
 
 from app.services.kasa_devices import ControlledDevice
+
+
+class HouseDevicesView(BaseModel):
+    house_name: str
+    device_groups: list[DeviceGroupView]
+
+class DeviceGroupView(BaseModel):
+    name: str
+    is_default: bool = False
+    devices: list[DeviceView] = []
 
 class DeviceView(BaseModel):
     name: str

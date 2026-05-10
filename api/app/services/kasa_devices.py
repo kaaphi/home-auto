@@ -26,9 +26,8 @@ class KasaDevices:
         return self.devices
 
     @staticmethod
-    async def load(config: Config) -> KasaDevices:
+    def load(config: Config) -> KasaDevices:
         devices = KasaDevices(config)
-        await devices.refresh_devices()
         return devices
 
 

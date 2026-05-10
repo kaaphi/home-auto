@@ -5,9 +5,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 type DeviceState = { is_on: boolean }
 type DeviceType = { name: string, alias: string, state: DeviceState }
+type DeviceGroup = { name: string, is_default: boolean, devices: DeviceType[]}
+type HouseDevices = { house_name: string, device_groups: DeviceGroup[]}
 
 function useDataFetch(url: string) {
-  const [devices, setDevices] = useState<DeviceType[]>([]);
+  const [devices, setDevices] = useState<HouseDevices|null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -29,9 +31,8 @@ function useDataFetch(url: string) {
     }
   }, [url]);
 
-  const handleDeviceToggle = async (index: number, newState: boolean) => {
-    console.log(`Changing ${index} to state ${newState}`)
-    let device = devices[index] 
+  const handleDeviceToggle = async (groupIdx: number, deviceIdx: number, newState: boolean) => {    
+    let device = devices!.device_groups[groupIdx].devices[deviceIdx]
     let newDeviceState: DeviceState = {
         "is_on": newState
       }
@@ -43,11 +44,15 @@ function useDataFetch(url: string) {
       body: JSON.stringify(newDeviceState) // Send the data as a JSON string
     });
     if (response.ok) {
-      const updatedDevices = devices.map((device, i) => {
-        if (i == index) {
-          device.state = newDeviceState
+      const updatedDevices = {
+        house_name: devices!.house_name,
+        device_groups: devices!.device_groups,
+      }
+      updatedDevices.device_groups=devices!.device_groups.map((group, i) => {
+        if (i == groupIdx) {
+          group.devices[deviceIdx].state = newDeviceState
         }
-        return device
+        return group
       })
       
       setDevices(updatedDevices)
@@ -63,23 +68,36 @@ function useDataFetch(url: string) {
   return { devices, loading, error, fetchData, handleDeviceToggle };
 }
 
-function Device({device, index, onChange}: { device: DeviceType, index: number, onChange: (index: number, currentState: boolean)=>void }) {
-  return <Switch size="xl" checked={device.state.is_on} label={device.alias} onChange={(event) => onChange(index, event.currentTarget.checked)}/>
+function DeviceGroup({children, group}: { children: React.ReactNode, group: DeviceGroup }) {
+  return (
+    <div>
+      <Title order={2}>{group.name}</Title>
+      <Space h="sm" />
+      <Stack pl="sm">
+        {children}
+      </Stack>
+    </div>
+  )
+}
+
+function Device({device, groupIdx, deviceIdx, onChange}: { device: DeviceType, groupIdx: number, deviceIdx: number, onChange: (groupIdx: number, deviceIdx: number, currentState: boolean)=>void }) {
+  return <Switch size="lg" checked={device.state.is_on} label={device.alias} onChange={(event) => onChange(groupIdx, deviceIdx, event.currentTarget.checked)}/>
 }
 
 export default function App() {
   const { devices, loading, error, fetchData, handleDeviceToggle } = useDataFetch('/api/devices');
 
-
-
   return <MantineProvider>
     <AppShell padding="md" header={{height:48}}>
       <AppShell.Header>
-        <Title>Kaasa House Devices</Title>
+        <Title>{devices?.house_name} Devices</Title>
       </AppShell.Header>
       <AppShell.Main>
         <Stack>
-          {devices.map((device, i) => <Device key={device.name} device={device} index={i} onChange={handleDeviceToggle}/>)}
+        {devices?.device_groups.map((group, i) => <DeviceGroup key={group.name} group={group}>
+            {group.devices.map((device, j) => <Device key={device.name} device={device} groupIdx={i} deviceIdx={j} onChange={handleDeviceToggle}/>)}
+          </DeviceGroup>
+          )}
         </Stack>
       </AppShell.Main>
     </AppShell>

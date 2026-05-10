@@ -4,8 +4,10 @@ from typing import Annotated
 
 from fastapi import FastAPI, Depends, HTTPException, Response, status
 
-from app.schemas.api_models import DeviceView, DeviceState
+from app.schemas.api_models import DeviceView, DeviceState, DeviceGroupView, HouseDevicesView
 from app.schemas.config import load_config
+from app.services import NoSuchDeviceException
+from app.services.house_devices import HouseDevicesService
 from app.services.kasa_devices import KasaDevices
 
 logging.basicConfig(level=logging.INFO)
@@ -16,37 +18,36 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     logger.info("Application startup: Initializing devices...")
     config = load_config("local_config.toml")
-    app.state.devices = await KasaDevices.load(config)
+    devices = KasaDevices.load(config)
+    app.state.house_devices_service = HouseDevicesService(config, devices)
     yield
     logger.info("Application shutdown: Shutting down devices...")
-    await app.state.devices.disconnect()
+    await devices.disconnect()
 
 app: FastAPI = FastAPI(lifespan=lifespan)
 
-def get_state_devices() -> KasaDevices:
-    return app.state.devices
+def get_devices_service() -> HouseDevicesService:
+    return app.state.house_devices_service
 
-DevicesDep = Annotated[KasaDevices, Depends(get_state_devices)]
+DevicesServiceDep = Annotated[HouseDevicesService, Depends(get_devices_service)]
 
 @app.get("/devices")
-def get_devices(devices: DevicesDep) -> list[DeviceView]:
-    return [DeviceView.from_controlled_device(d) for d in devices.get_devices()]
+async def get_devices(devices_service: DevicesServiceDep) -> HouseDevicesView:
+    return await devices_service.get_house_devices()
 
 @app.get("/devices/{name}/state")
-async def get_device_state(devices: DevicesDep, name: str) -> DeviceState:
-    device = devices.get_device(name)
-    if not device:
+async def get_device_state(devices_service: DevicesServiceDep, name: str) -> DeviceState:
+    state = devices_service.get_device_state(name)
+    if not state:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Device not found")
-    return DeviceView.from_controlled_device(device).state
+    return state
 
 @app.put("/devices/{name}/state")
-async def set_device_state(devices: DevicesDep, name: str, state: DeviceState) -> Response:
-    logger.info(f"Setting device {name} to {state}")
-    device = devices.get_device(name)
-    if not device:
-        raise HTTPException(404, "Device not found")
+async def set_device_state(devices_service: DevicesServiceDep, name: str, state: DeviceState) -> Response:
+    try:
+        await devices_service.set_device_state(name, state)
+    except NoSuchDeviceException:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Device {name} not found")
 
-    await device.device.set_state(state.is_on)
-    await device.device.update()
     return Response(status_code=status.HTTP_200_OK)
 
