@@ -1,0 +1,30 @@
+info:
+  name: Put Device State
+  type: http
+  seq: 2
+
+http:
+  method: PUT
+  url: "{{host}}/devices/:name/state"
+  params:
+    - name: name
+      value: BasementLight
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "is_on": {{is_on}}
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: is_on
+      value: "true"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
