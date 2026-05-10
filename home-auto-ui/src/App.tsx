@@ -36,7 +36,7 @@ function useDataFetch(url: string) {
     let newDeviceState: DeviceState = {
         "is_on": newState
       }
-    const response = await fetch(`/api/devices/${device.name}/state`, {
+    const response = await fetch(`/home-auto/api/devices/${device.name}/state`, {
       method: 'PUT', // Specify the PUT method
       headers: {
         'Content-Type': 'application/json', // Set the content type
@@ -85,7 +85,7 @@ function Device({device, groupIdx, deviceIdx, onChange}: { device: DeviceType, g
 }
 
 export default function App() {
-  const { devices, loading, error, fetchData, handleDeviceToggle } = useDataFetch('/api/devices');
+  const { devices, loading, error, fetchData, handleDeviceToggle } = useDataFetch('/home-auto/api/devices');
 
   return <MantineProvider defaultColorScheme="auto">
     <AppShell padding="md" header={{height:48}}>
