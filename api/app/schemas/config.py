@@ -5,6 +5,7 @@ from kasa import Credentials
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings
 
+
 def load_config(file: str) -> Config:
     with open(file, "rb") as f:
         data = tomllib.load(f)
@@ -18,6 +19,7 @@ class EnvironmentSettings(BaseSettings):
 
     class Config:
         env_prefix = "home_auto"
+        secrets_dir = "/run/secrets"
 
     def get_kasa_credentials(self) -> Credentials:
         return Credentials(self.kasa_username, self.kasa_password)
