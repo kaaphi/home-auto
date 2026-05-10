@@ -14,7 +14,6 @@ def load_config(file: str) -> Config:
 class EnvironmentSettings(BaseSettings):
     kasa_username: str
     kasa_password: str
-    discovery_target: str
     cache_dir: str = os.getcwd()
 
     class Config:
@@ -29,5 +28,5 @@ class Config(BaseModel):
 
 class ConfiguredDevice(BaseModel):
     name: str
-    mac: str
+    ip_address: str
     enabled: bool = True

@@ -17,7 +17,7 @@ class KasaDevices:
     def __init__(self, config: Config):
         self.config: Config = config
         self.cache: DeviceCache = DeviceCache.load_from_config(config)
-        self.devices: list[ControlledDevice] = [ControlledDevice(d, self.cache.get_device_configuration(d.mac)) for d in config.devices if d.enabled]
+        self.devices: list[ControlledDevice] = [ControlledDevice(d, self.cache.get_device_configuration(d.ip_address)) for d in config.devices if d.enabled]
 
     def get_device(self, name: str) -> ControlledDevice|None:
         return next((d for d in self.devices if d.config.name == name), None)
@@ -38,44 +38,16 @@ class KasaDevices:
         )
 
     async def refresh_devices(self):
-        results = await asyncio.gather(*[d.refresh() for d in self.devices])
+        results = await asyncio.gather(*[d.refresh(self.config) for d in self.devices])
 
-        logger.info(results)
+        save_cache = False
+        for i, discovered in enumerate(results):
+            if discovered:
+                self.cache.add_device(self.devices[i])
+                save_cache = True
 
-        if not all(results):
-            logger.info("At least one device doesn't have a valid cached config, will rediscover devices.")
-            await self.rediscover_devices()
-
-    @retry(
-        stop=stop_after_attempt(3),
-        reraise=True
-    )
-    async def rediscover_devices(self):
-        raw_discovered = await Discover.discover(
-            target=self.config.environment.discovery_target,
-            credentials=self.config.environment.get_kasa_credentials(),
-        )
-        discovered = {d.mac:d for _, d in raw_discovered.items()}
-
-        failed_discovery: list[ConfiguredDevice] = []
-        wait_for = []
-        for d in self.devices:
-            if d.device is None:
-                found_device = discovered.get(d.config.mac)
-                if found_device:
-                    wait_for.append(found_device.update())
-                    d.device = found_device
-                    self.cache.add_device(d)
-                else:
-                    failed_discovery.append(d.config)
-
-        self.cache.store_cache()
-
-        await asyncio.gather(*wait_for)
-
-        if len(failed_discovery) > 0:
-            raise Exception(f"Failed to discover devices: {failed_discovery}!")
-
+        if save_cache:
+            self.cache.store_cache()
 
 class ControlledDevice:
     def __init__(self, configured_device: ConfiguredDevice, kasa_config: Device.Config|None):
@@ -83,28 +55,31 @@ class ControlledDevice:
         self.device: Device|None = None
         self.kasa_config: Device.Config|None = kasa_config
 
-    async def refresh(self) -> bool:
+    async def refresh(self, config: Config) -> bool:
+        """
+        :return: True if newly discovered, False otherwise
+        """
+        discovered_device = False
         if not self.device:
-            if self.kasa_config:
-                try:
+            try:
+                if self.kasa_config:
+                    logger.info(f"Connecting to device {self.config} from cached configuration.")
                     self.device = await Device.connect(config=self.kasa_config)
-                except KasaException:
-                    logger.warning(f"Failed to connect to device {self.config}.", exc_info=True)
-            else:
-                return False
+                else:
+                    logger.info(f"Discovering device {self.config}.")
+                    self.device = await Discover.discover_single(host=self.config.ip_address, credentials=config.environment.get_kasa_credentials())
+                    self.kasa_config = self.device.config
+                    discovered_device = True
+            except KasaException:
+                logger.warning(f"Failed to connect to device {self.config}.", exc_info=True)
 
         if self.device:
             try:
                 await self.device.update()
-                if self.device.mac == self.config.mac:
-                    return True
-                else:
-                    logger.warning(f"Device {self.config} MAC didn't match after update, IP address probably changed.")
             except KasaException:
                 logger.warning(f"Failed to update device {self.config}.", exc_info=True)
 
-        self.device = None
-        return False
+        return discovered_device
 
 class DeviceCache:
     def __init__(self, cache_file: str):
@@ -113,7 +88,7 @@ class DeviceCache:
         pass
 
     def add_device(self, controlled_device: ControlledDevice):
-        self.device_config[controlled_device.config.mac] = controlled_device.device.config.to_dict()
+        self.device_config[controlled_device.config.ip_address] = controlled_device.device.config.to_dict()
 
     def get_device_configuration(self, mac: str) -> Device.Config|None:
         config_dict = self.device_config.get(mac)
