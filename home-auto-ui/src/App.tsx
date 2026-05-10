@@ -87,7 +87,7 @@ function Device({device, groupIdx, deviceIdx, onChange}: { device: DeviceType, g
 export default function App() {
   const { devices, loading, error, fetchData, handleDeviceToggle } = useDataFetch('/api/devices');
 
-  return <MantineProvider>
+  return <MantineProvider defaultColorScheme="auto">
     <AppShell padding="md" header={{height:48}}>
       <AppShell.Header>
         <Title>{devices?.house_name} Devices</Title>
