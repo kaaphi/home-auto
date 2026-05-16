@@ -24,7 +24,7 @@ function useDataFetch(url: string) {
       }
       const result = await response.json();
       setDevices(result);
-    } catch (err) {
+    } catch (err: any) {
       setError(err.message);
     } finally {
       setLoading(false);
@@ -54,7 +54,7 @@ function useDataFetch(url: string) {
         }
         return group
       })
-      
+
       setDevices(updatedDevices)
     }
   }
@@ -85,7 +85,11 @@ function Device({device, groupIdx, deviceIdx, onChange}: { device: DeviceType, g
 }
 
 export default function App() {
-  const { devices, loading, error, fetchData, handleDeviceToggle } = useDataFetch('/home-auto/api/devices');
+  const { devices, handleDeviceToggle } = useDataFetch('/home-auto/api/devices');
+
+  useEffect(() => {
+    document.title = devices?.house_name || "home-auto"
+  }, [devices])
 
   return <MantineProvider defaultColorScheme="auto">
     <AppShell padding="md" header={{height:48}}>
