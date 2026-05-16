@@ -1,4 +1,4 @@
 # Running in dev mode
-```shell
-uv run fastapi dev
+```powershell
+$Env:HOME_AUTO_CONFIG="local_config.toml"; uv run fastapi dev
 ```

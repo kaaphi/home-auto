@@ -33,7 +33,7 @@ class KasaDevices:
 
     async def disconnect(self):
         await asyncio.gather(
-            *[d.device.disconnect() for d in self.devices]
+            *[d.disconnect() for d in self.devices]
         )
 
     async def refresh_devices(self):
@@ -79,6 +79,10 @@ class ControlledDevice:
                 logger.warning(f"Failed to update device {self.config}.", exc_info=True)
 
         return discovered_device
+
+    async def disconnect(self):
+        if self.device:
+            await self.device.disconnect()
 
 class DeviceCache:
     def __init__(self, cache_file: str):

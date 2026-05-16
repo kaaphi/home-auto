@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Application startup: Initializing devices...")
-    config = load_config("local_config.toml")
+    config = load_config(os.getenv("HOME_AUTO_CONFIG", "config.toml"))
     devices = KasaDevices.load(config)
     app.state.house_devices_service = HouseDevicesService(config, devices)
     yield
