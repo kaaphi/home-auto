@@ -18,7 +18,7 @@ class EnvironmentSettings(BaseSettings):
     cache_dir: str = os.getcwd()
 
     class Config:
-        env_prefix = "home_auto"
+        env_prefix = "home_auto_"
         secrets_dir = "/run/secrets"
 
     def get_kasa_credentials(self) -> Credentials:
